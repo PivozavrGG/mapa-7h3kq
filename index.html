@@ -1383,12 +1383,30 @@ fitAll(VENUES.map(p => [p.lat, p.lng]));
 const smooth = p => { for(let k = 2; k--;){ const q = [p[0]];      // заокруглюємо кути ламаної
   for(let i = 1; i < p.length; i++){ const [a, b] = [p[i-1], p[i]]; q.push([a[0]*.75 + b[0]*.25, a[1]*.75 + b[1]*.25], [a[0]*.25 + b[0]*.75, a[1]*.25 + b[1]*.75]); }
   q.push(p[p.length-1]); p = q; } return p; };
-const stops = [];
+map.createPane('mnames').style.zIndex = 590;     // назви — під пінами, щоб не закривали номерів
+const stops = [], track = [];
 { const lines = Object.entries(MLINES).map(([l, s]) => [l, smooth(s.match(/\d{10}/g).map(x => [50 + x.slice(0, 5) / 1e5, 14 + x.slice(5) / 1e5]))]);
   lines.forEach(([, p]) => L.polyline(p, {className:'mcase', interactive:false}).addTo(map));
   lines.forEach(([l, p]) => L.polyline(p, {className:'mline m' + l, interactive:false}).addTo(map));
+  lines.forEach(([, p]) => p.forEach((q, i) => { if(!i) return; const r = p[i-1], k = Math.ceil(haversine(q, r) / 25);
+    for(let j = 0; j < k; j++) track.push([r[0] + (q[0] - r[0]) * j / k, r[1] + (q[1] - r[1]) * j / k]); }));
   METRO.forEach(([n, l, , , a, o]) => stops.push(L.circleMarker([a, o], {className:'mstop m' + (l.length > 1 ? 'x' : l), interactive:false})
-    .bindTooltip(n, {permanent:true, direction:'right', offset:[5, 0], className:'mname'}).addTo(map)));
+    .bindTooltip(n, {permanent:true, direction:'right', offset:[5, 0], className:'mname', pane:'mnames'}).addTo(map)));
+}
+/* Назва стає з того боку станції, де найменше накладається на піни, інші назви й саму лінію. */
+const SIDES = [['right', 5, 0], ['left', -5, 0], ['bottom', 0, 4], ['top', 0, -4]];
+function placeNames(){
+  const px = l => l.map(p => map.latLngToLayerPoint(p)), pins = px(VENUES), rail = px(track), taken = [];
+  const hits = (l, r, pad) => l.reduce((n, p) => n + (p.x > r.x - pad && p.x < r.x + r.w + pad && p.y > r.y - pad && p.y < r.y + r.h + pad), 0);
+  stops.forEach(c => {
+    const t = c.getTooltip(), e = t.getElement(), w = e.offsetWidth, h = e.offsetHeight, s = map.latLngToLayerPoint(c.getLatLng());
+    const best = SIDES.map(([d, dx, dy], i) => {
+      const r = {x: s.x + (dx ? (dx > 0 ? 11 : -11 - w) : -w / 2), y: s.y + (dy ? (dy > 0 ? 10 : -10 - h) : -h / 2), w, h};
+      const over = taken.filter(q => q.x < r.x + w && r.x < q.x + q.w && q.y < r.y + h && r.y < q.y + q.h).length;
+      return {d, dx, dy, r, cost: over * 4 + hits(pins, r, 10) * 3 + Math.min(hits(rail, r, 1), 8) * .2 + i * .1};
+    }).sort((a, b) => a.cost - b.cost)[0];
+    taken.push(best.r); t.options.direction = best.d; t.options.offset = [best.dx, best.dy]; t.update();
+  });
 }
 /* На масштабі ≤ 12 піни малі й без номерів, до 14 — середні, щоб менше накладалися; зона дотику лишається 26×26.
    Назви станцій видно від 14, а на схемі без вулиць — від 13. */
@@ -1396,8 +1414,10 @@ const FAR_ZOOM = 12;
 function updFar(){
   const z = map.getZoom();
   mapEl.classList.toggle('far', z <= FAR_ZOOM); mapEl.classList.toggle('mid', z > FAR_ZOOM && z < 14);
-  mapEl.classList.toggle('names', z >= (mapEl.classList.contains('scheme') ? 13 : 14));
+  const names = z >= (mapEl.classList.contains('scheme') ? 13 : 14);
+  mapEl.classList.toggle('names', names);
   stops.forEach(c => c.setRadius((z <= 11 ? 2 : z <= FAR_ZOOM ? 2.8 : z < 15 ? 3.6 : 5) + (c.options.className.endsWith('mx') ? 1.2 : 0)));
+  if(names) placeNames();
 }
 map.on('zoomend', updFar); updFar();
 /* Підкладка. Спершу — векторна мапа OpenFreeMap (без ключа) у власних кольорах: вечірня для темної теми, денна для
