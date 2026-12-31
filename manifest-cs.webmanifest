@@ -1,0 +1,1 @@
+{"name": "Pivo v Praze", "short_name": "Pivo v Praze", "lang": "cs", "start_url": "cs.html?app=cs", "scope": "./", "display": "standalone", "background_color": "#faf7f2", "theme_color": "#faf7f2", "icons": [{"src": "icon.png", "sizes": "512x512", "type": "image/png"}]}
