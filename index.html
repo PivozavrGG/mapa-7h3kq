@@ -1207,7 +1207,9 @@ const PAL = {
   day:{bg:'#f7f1e6', res:'#f4ede0', ind:'#eee7dc', farm:'#f6efdc', grass:'#dfecc9', park:'#cbe6b3', wood:'#b8daa0', water:'#93c9ec', build:'#e9e0d1', buildo:'#dacfbc', path:'#d6c6ad', rail:'#cdc2b2',
     casing:'#dbcdb7', minor:'#ffffff', mid:'#ffffff', major:'#ffe7ad', motor:'#fbc66d', street:'#6a5d4d', halo:'#fffdf8', waterl:'#2f73a3', label:'#463c32', num:'#a3937e'}
 };
-function vstyle(c, spots){
+const geo = l => ({type:'FeatureCollection', features:l.map(geometry => ({type:'Feature', properties:{}, geometry}))});
+const dots = l => geo(l.map(([lat, lng]) => ({type:'Point', coordinates:[lng, lat]})));
+function vstyle(c, spots, rails, names){
   const cls = (...a) => ['match', ['get', 'class'], a, true, false], sub = (...a) => ['match', ['get', 'subclass'], a, true, false];
   const up = ['!=', ['get', 'brunnel'], 'tunnel'], z = (...a) => ['interpolate', ['exponential', 1.5], ['zoom'], ...a.map((v, i) => i % 2 ? ['*', v, ['case', ['==', ['get', 'ramp'], 1], .5, 1]] : v)];
   const lay = (id, type, sl, minzoom, filter, paint, layout) => Object.assign({id, type, source:'o', 'source-layer':sl, minzoom, paint}, filter && {filter}, layout && {layout});
@@ -1216,7 +1218,8 @@ function vstyle(c, spots){
   const text = (id, sl, f, size, color, min, extra) => lay(id, 'symbol', sl, min, f, {'text-color':color, 'text-halo-color':c.halo, 'text-halo-width':1.4},
     Object.assign({'text-field':['coalesce', ['get', 'name:cs'], ['get', 'name']], 'text-font':['Noto Sans Regular'], 'text-size':size, 'text-max-width':7}, extra));
   return {version:8, glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf', sources:{o:{type:'vector', url:'https://tiles.openfreemap.org/planet'},
-    p:{type:'geojson', data:{type:'FeatureCollection', features:spots.map(([lat, lng]) => ({type:'Feature', properties:{}, geometry:{type:'Point', coordinates:[lng, lat]}}))}}}, layers:[
+    p:{type:'geojson', data:dots(spots)}, n:{type:'geojson', data:dots(names)},
+    m:{type:'geojson', data:geo(rails.map(l => ({type:'LineString', coordinates:l.map(([lat, lng]) => [lng, lat])})))}}, layers:[
     {id:'bg', type:'background', paint:{'background-color':c.bg}},
     area('res', 'landuse', cls('residential', 'suburb', 'quarter', 'neighbourhood'), c.res),
     area('ind', 'landuse', cls('industrial', 'commercial', 'retail', 'railway', 'garages'), c.ind),
@@ -1247,7 +1250,10 @@ function vstyle(c, spots){
     text('river', 'water_name', null, 12.5, c.waterl, 10, {'text-font':['Noto Sans Italic'], 'symbol-placement':'line'}),
     text('place', 'place', cls('suburb', 'quarter', 'neighbourhood', 'village', 'hamlet', 'town'), ['interpolate', ['linear'], ['zoom'], 11, 11, 15, 14.5], c.label, 9,
       {'symbol-sort-key':['get', 'rank'], 'text-variable-anchor':['center', 'top', 'bottom', 'left', 'right'], 'text-radial-offset':.7, 'text-justify':'auto'}),
-    /* невидимі мітки на місцях пінів: назви вулиць і районів стають поруч, а не під пінами (масштаб MapLibre на 1 менший, ніж у Leaflet) */
+    /* невидимі мітки на місцях пінів, уздовж ліній метро й на назвах станцій: назви вулиць і районів стають поруч, а не під ними
+       (масштаб MapLibre на 1 менший, ніж у Leaflet) */
+    {id:'rails', type:'symbol', source:'m', layout:{'symbol-placement':'line', 'symbol-spacing':12, 'icon-image':'pin', 'icon-size':.25, 'icon-allow-overlap':true}},
+    {id:'names', type:'symbol', source:'n', minzoom:12.9, layout:{'icon-image':'pin', 'icon-size':.5, 'icon-allow-overlap':true}},
     {id:'pins', type:'symbol', source:'p', layout:{'icon-image':'pin', 'icon-size':['step', ['zoom'], .55, 11.01, .8, 12.99, 1], 'icon-allow-overlap':true}}
   ]};
 }
@@ -1288,12 +1294,26 @@ const OffMap = (() => {
     ['n', 13, 'minor', z => w(z, 12, .3, 14, 1.5, 18, 16)], ['r', 11, 'mid', z => w(z, 11, .5, 14, 2.4, 18, 18)], ['s', 10, 'mid', z => w(z, 10, .6, 13, 2.6, 18, 22)],
     ['p', 9, 'major', z => w(z, 9, .6, 13, 3, 18, 24)], ['tm', 7, 'motor', z => w(z, 8, .8, 13, 3.4, 18, 26)]];
   const cache = {}; let meter = null;
-  /* Які назви показати на цьому масштабі: важливіші першими, без накладань одна на одну й на піни — однаково для всіх тайлів. */
-  function labels(z, spots){
+  /* Які назви показати на цьому масштабі: важливіші першими, без накладань одна на одну, на піни, лінії метро й назви станцій —
+     однаково для всіх тайлів. Якщо місце району зайняте, назва стає поруч. */
+  function labels(z, {spots, rails, names}){
     if(cache[z]) return cache[z];
-    const k = Math.pow(2, z - 16), out = [], grid = {}, C = 26, R = z <= 12 ? 7 : z < 14 ? 10.5 : 13;
-    const pins = spots.map(([lat, lng]) => { const f = lat * Math.PI / 180, n = 16384 * 1024;
-      return [((lng + 180) / 360 * n - OX) * k, ((1 - Math.asinh(Math.tan(f)) / Math.PI) / 2 * n - OY) * k]; });
+    const k = Math.pow(2, z - 16), out = [], grid = new Set(), near = new Map(), C = 26, cell = (i, j) => i * 1e5 + j, R = z <= 12 ? 8 : z < 14 ? 11 : 13;
+    const px = ([lat, lng]) => { const f = lat * Math.PI / 180, n = 16384 * 1024;
+      return [((lng + 180) / 360 * n - OX) * k, ((1 - Math.asinh(Math.tan(f)) / Math.PI) / 2 * n - OY) * k]; };
+    const put = (x, y, r) => { const c = cell(Math.floor(x / C), Math.floor(y / C)), l = near.get(c); if(l) l.push([x, y, r]); else near.set(c, [[x, y, r]]); };
+    spots.forEach(p => { const [x, y] = px(p); put(x, y, R); });
+    rails.forEach(l => l.map(px).forEach(([x, y], i, a) => { if(!i) return;
+      const [u, v] = a[i-1], m = Math.ceil(Math.hypot(x - u, y - v) / (z < 16 ? 8 : 16));
+      for(let j = 0; j < m; j++) put(u + (x - u) * j / m, v + (y - v) * j / m, z <= 12 ? 3 : 4); }));
+    names(z).forEach(p => put(p.x - OX * k, p.y - OY * k, 8));
+    const free = (x, y, co, si, hx, hy) => {         // чи не лягає назва на перешкоду; дивимося лише сусідні клітинки
+      const ex = Math.abs(co) * hx + Math.abs(si) * hy + R, ey = Math.abs(si) * hx + Math.abs(co) * hy + R;
+      for(let i = Math.floor((x - ex) / C); i <= (x + ex) / C; i++) for(let j = Math.floor((y - ey) / C); j <= (y + ey) / C; j++)
+        for(const p of near.get(cell(i, j)) || []){ const u = p[0] - x, v = p[1] - y;
+          if(Math.abs(u * co + v * si) < hx + p[2] && Math.abs(v * co - u * si) < hy + p[2]) return false; }
+      return true;
+    };
     meter = meter || document.createElement('canvas').getContext('2d');
     for(const t of T){
       if(z < t.z) continue;
@@ -1301,18 +1321,20 @@ const OffMap = (() => {
       meter.font = (t.q ? 600 : 500) + ' ' + size + 'px' + FONT;
       const len = meter.measureText(t.n).width;
       if(!t.q && len > t.w * k * 1.12) continue;     // назва не вміщається на рівному відрізку вулиці
-      const x = t.x * k, y = t.y * k, a = t.a * Math.PI / 180, n = Math.ceil(len / 2 / C), cells = [];
-      let busy = false;
-      for(let i = -n; i <= n && !busy; i++){
-        const o = i / n * len / 2, cx = Math.floor((x + Math.cos(a) * o) / C), cy = Math.floor((y + Math.sin(a) * o) / C);
-        for(let u = -1; u < 2 && !busy; u++) for(let v = -1; v < 2; v++) if(grid[(cx + u) + '_' + (cy + v)]){ busy = true; break; }
-        cells.push(cx + '_' + cy);
+      const a = t.a * Math.PI / 180, co = Math.cos(a), si = Math.sin(a), n = Math.ceil(len / 2 / C), up = size * .55 + R + 2, side = len / 2 + R + 2;
+      for(const [mx, my] of t.q ? [[0, 0], [0, up], [0, -up], [side, 0], [-side, 0]] : [[0, 0]]){
+        const x = t.x * k + mx, y = t.y * k + my, cells = [];
+        let busy = false;
+        for(let i = -n; i <= n && !busy; i++){
+          const o = i / n * len / 2, cx = Math.floor((x + co * o) / C), cy = Math.floor((y + si * o) / C);
+          for(let u = -1; u < 2 && !busy; u++) for(let v = -1; v < 2; v++) if(grid.has(cell(cx + u, cy + v))){ busy = true; break; }
+          cells.push(cell(cx, cy));
+        }
+        if(busy || !free(x, y, co, si, len / 2, size * .55)) continue;
+        cells.forEach(c => grid.add(c));
+        out.push({n:t.n, x, y, a:t.a > 90 ? a - Math.PI : a, len, font:meter.font, size, q:t.q});
+        break;
       }
-      if(busy) continue;
-      const co = Math.cos(a), si = Math.sin(a), hx = len / 2 + R, hy = size * .55 + R;
-      if(pins.some(p => { const u = p[0] - x, v = p[1] - y; return Math.abs(u * co + v * si) < hx && Math.abs(v * co - u * si) < hy; })) continue;
-      cells.forEach(c => { grid[c] = 1; });
-      out.push({n:t.n, x, y, a:t.a > 90 ? a - Math.PI : a, len, font:meter.font, size, q:t.q});
     }
     return cache[z] = out;
   }
@@ -1350,7 +1372,7 @@ const OffMap = (() => {
         g.strokeStyle = col[f]; g.lineWidth = width(z); g.stroke();
       }
       g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeStyle = col.halo; g.lineWidth = 3;
-      for(const t of labels(z, this.options.spots || [])){
+      for(const t of labels(z, this.options)){
         const x = t.x + dx, y = t.y + dy, r = t.len / 2 + 6;
         if(x + r < 0 || x - r > S || y + r < 0 || y - r > S) continue;
         g.save(); g.translate(x, y); g.rotate(t.a); g.font = t.font; g.fillStyle = t.q ? col.label : col.street; g.strokeText(t.n, 0, 0); g.fillText(t.n, 0, 0); g.restore();
@@ -1506,52 +1528,60 @@ const smooth = p => { for(let k = 2; k--;){ const q = [p[0]];      // заокр
   for(let i = 1; i < p.length; i++){ const [a, b] = [p[i-1], p[i]]; q.push([a[0]*.75 + b[0]*.25, a[1]*.75 + b[1]*.25], [a[0]*.25 + b[0]*.75, a[1]*.25 + b[1]*.75]); }
   q.push(p[p.length-1]); p = q; } return p; };
 map.createPane('mnames').style.zIndex = 590;     // назви — під пінами, щоб не закривали номерів
-const stops = [], track = [];
+const stops = [], track = [], rails = [];
 { const lines = Object.entries(MLINES).map(([l, s]) => [l, smooth(s.match(/\d{10}/g).map(x => [50 + x.slice(0, 5) / 1e5, 14 + x.slice(5) / 1e5]))]);
   lines.forEach(([, p]) => L.polyline(p, {className:'mcase', interactive:false}).addTo(map));
   lines.forEach(([l, p]) => L.polyline(p, {className:'mline m' + l, interactive:false}).addTo(map));
+  lines.forEach(([, p]) => rails.push(p));
   lines.forEach(([, p]) => p.forEach((q, i) => { if(!i) return; const r = p[i-1], k = Math.ceil(haversine(q, r) / 25);
     for(let j = 0; j < k; j++) track.push([r[0] + (q[0] - r[0]) * j / k, r[1] + (q[1] - r[1]) * j / k]); }));
   METRO.forEach(([n, l, , , a, o]) => stops.push(L.circleMarker([a, o], {className:'mstop m' + (l.length > 1 ? 'x' : l), interactive:false})
     .bindTooltip(n, {permanent:true, direction:'right', offset:[5, 0], className:'mname', pane:'mnames'}).addTo(map)));
 }
-/* Назва стає з того боку станції, де найменше накладається на піни, інші назви й саму лінію. */
-const SIDES = [['right', 5, 0], ['left', -5, 0], ['bottom', 0, 4], ['top', 0, -4]];
-function placeNames(){
-  const px = l => l.map(p => map.latLngToLayerPoint(p)), pins = px(VENUES), rail = px(track), taken = [];
+/* Назва станції стає з того боку, де найменше накладається на піни, інші назви й саму лінію. Рахуємо раз на масштаб. */
+const SIDES = [['right', 5, 0], ['left', -5, 0], ['bottom', 0, 4], ['top', 0, -4]], sides = {};
+function nameSides(z){
+  if(sides[z]) return sides[z];
+  const px = l => l.map(p => map.project(p, z)), pins = px(VENUES), rail = px(track), g = document.createElement('canvas').getContext('2d'), h = 17, best = [];
   const hits = (l, r, pad) => l.reduce((n, p) => n + (p.x > r.x - pad && p.x < r.x + r.w + pad && p.y > r.y - pad && p.y < r.y + r.h + pad), 0);
-  stops.forEach(c => {
-    const t = c.getTooltip(), e = t.getElement(), w = e.offsetWidth, h = e.offsetHeight, s = map.latLngToLayerPoint(c.getLatLng());
-    const best = SIDES.map(([d, dx, dy], i) => {
+  g.font = '600 11.5px ' + getComputedStyle(mapEl).fontFamily;
+  const all = METRO.map(([n, , , , a, o]) => { const s = map.project([a, o], z), w = Math.ceil(g.measureText(n).width);
+    return SIDES.map(([d, dx, dy], i) => {
       const r = {x: s.x + (dx ? (dx > 0 ? 11 : -11 - w) : -w / 2), y: s.y + (dy ? (dy > 0 ? 10 : -10 - h) : -h / 2), w, h};
-      const over = taken.filter(q => q.x < r.x + w && r.x < q.x + q.w && q.y < r.y + h && r.y < q.y + q.h).length;
-      return {d, dx, dy, r, cost: over * 4 + hits(pins, r, 10) * 3 + Math.min(hits(rail, r, 1), 8) * .2 + i * .1};
-    }).sort((a, b) => a.cost - b.cost)[0];
-    taken.push(best.r); t.options.direction = best.d; t.options.offset = [best.dx, best.dy]; t.update();
-  });
+      return {d, dx, dy, r, own: hits(pins, r, 10) * 3 + Math.min(hits(rail, r, 1), 8) * .2 + i * .1};
+    }); });
+  const over = ({r}, j) => best.filter((q, n) => n !== j && q.r.x < r.x + r.w && r.x < q.r.x + q.r.w && q.r.y < r.y + h && r.y < q.r.y + h).length;
+  for(let k = 3; k--;) all.forEach((l, j) => { best[j] = l.map(b => [b.own + over(b, j) * 4, b]).sort((a, b) => a[0] - b[0])[0][1]; });
+  return sides[z] = best;
 }
+function placeNames(){
+  nameSides(map.getZoom()).forEach((b, i) => { const t = stops[i].getTooltip(); t.options.direction = b.d; t.options.offset = [b.dx, b.dy]; t.update(); });
+}
+/* Точки вздовж назв станцій: підписи обох мап обходять їх так само, як піни. */
+const NAME_ZOOM = 14, nameDots = z => z < NAME_ZOOM ? [] : nameSides(z).flatMap(({r}) => { const n = Math.ceil(r.w / 10); return Array.from({length:n + 1}, (_, i) => L.point(r.x + r.w * i / n, r.y + r.h / 2)); });
+const nameSpots = () => { const z = map.getZoom(); return nameDots(z).map(p => { const q = map.unproject(p, z); return [q.lat, q.lng]; }); };
 /* На масштабі ≤ 12 піни малі й без номерів, до 14 — середні, щоб менше накладалися; зона дотику лишається 26×26.
    Назви станцій видно від 14. */
 const FAR_ZOOM = 12;
 function updFar(){
   const z = map.getZoom();
   mapEl.classList.toggle('far', z <= FAR_ZOOM); mapEl.classList.toggle('mid', z > FAR_ZOOM && z < 14);
-  const names = z >= 14;
+  const names = z >= NAME_ZOOM;
   mapEl.classList.toggle('names', names);
   stops.forEach(c => c.setRadius((z <= 11 ? 2 : z <= FAR_ZOOM ? 2.8 : z < 15 ? 3.6 : 5) + (c.options.className.endsWith('mx') ? 1.2 : 0)));
-  if(names) placeNames();
+  if(names){ placeNames(); if(vec) vec.mm.getSource('n').setData(dots(nameSpots())); }
 }
-map.on('zoomend', updFar); updFar();
 /* Підкладка. Одразу малюється спрощена мапа, що лежить у самій сторінці (basemap.js): їй не потрібен інтернет, і вона
    працює там, де зовнішні адреси заборонено. Щойно завантажиться, поверх неї проявляється докладна векторна мапа
    OpenFreeMap (без ключа) у тих самих кольорах; MapLibre довантажується з CDN і перевіряється хешем. Не вийшло — лишається
    спрощена, а спробу повторюємо через 30 с, 1, 2 і 4 хв, коли з'явиться інтернет і коли сторінку відкриють знову. */
-const baseNote = $('basenote'), spots = VENUES.map(p => [p.lat, p.lng]), simple = new OffMap({spots}).addTo(map);
+const baseNote = $('basenote'), spots = VENUES.map(p => [p.lat, p.lng]), simple = new OffMap({spots, rails, names:nameDots}).addTo(map);
 let vec = null, trying = false, cspBlocked = false, retryT = null, retryN = 0;
+map.on('zoomend', updFar); updFar();
 document.addEventListener('securitypolicyviolation', e => {
   if(/^https:\/\/(unpkg\.com|cdn\.jsdelivr\.net|tiles\.openfreemap\.org)\//.test(e.blockedURI)) cspBlocked = true;
 });
-const glStyle = () => vstyle(PAL[isDark() ? 'night' : 'day'], spots);
+const glStyle = () => vstyle(PAL[isDark() ? 'night' : 'day'], spots, rails, nameSpots());
 onTheme = () => { if(map.hasLayer(simple)) simple.redraw(); if(vec) vec.mm.setStyle(glStyle()); };
 const CDNS = ['https://cdn.jsdelivr.net/npm/', 'https://unpkg.com/'];
 const GL_FILES = [
@@ -1589,7 +1619,7 @@ async function loadVector(){
     mm.on('styleimagemissing', e => { if(e.id === 'pin' && !mm.hasImage('pin')) mm.addImage('pin', {width:28, height:28, data:new Uint8Array(28 * 28 * 4)}); });
     box.classList.add('fresh');                    // невидима, доки не намалюється повністю
     await new Promise((ok, fail) => { mm.once('load', ok); mm.on('error', fail); setTimeout(fail, 20000); });
-    vec = {gl, mm}; retryN = 0; baseNote.hidden = true;
+    vec = {gl, mm}; retryN = 0; baseNote.hidden = true; updFar();
     box.classList.remove('fresh'); setTimeout(() => { if(vec) map.removeLayer(simple); }, 450);
   } catch(e){ if(gl) map.removeLayer(gl); setTimeout(stayed, 60); }   // подія про заборону адреси приходить окремо
   trying = false;
