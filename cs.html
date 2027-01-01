@@ -21,7 +21,7 @@
 <title>Pivo v Praze</title>
 <meta name="color-scheme" content="light dark">
 <meta name="darkreader-lock" content="">
-<script>document.documentElement.className='';document.querySelectorAll('.darkreader').forEach(function(s){s.remove()});try{var t=localStorage.getItem('pyvo-theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){};(function(){var L=['uk','cs','en','ru'],g=function(k){var m=location.search.match(new RegExp('[?&]'+k+'=(\\w\\w)'));return m&&L.indexOf(m[1])>=0?m[1]:''},q=g('lang'),s;try{if(q){localStorage.setItem('pyvo-lang',q);history.replaceState(null,'',location.pathname+location.hash)}s=localStorage.getItem('pyvo-lang')}catch(e){}if(g('app')&&L.indexOf(s)>=0&&s!=='cs')location.replace((s==='uk'?'./':s+'.html')+location.hash)})()</script>
+<script>document.documentElement.className='';document.querySelectorAll('.darkreader').forEach(function(s){s.remove()});try{var t=localStorage.getItem('pyvo-theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){};(function(){var L=['uk','cs','en','ru'],P=location.search,h=location.hash,s='',a=/[?&]auto\b/.test(P),g=function(k){var m=P.match(new RegExp('[?&]'+k+'=(\\w\\w)'));return m&&L.indexOf(m[1])>=0?m[1]:''},q=g('lang'),c=a;try{if(q){localStorage.setItem('pyvo-lang',q);c=true}s=localStorage.getItem('pyvo-lang')}catch(e){}if(L.indexOf(s)<0)s='';var w=q||(g('app')?s:'');if(w&&w!=='cs'){location.replace((w==='uk'?'./?lang=uk':w+'.html?auto')+h);return}if(c)try{history.replaceState(null,'','./'+h)}catch(e){}})()</script>
 <style>/* required styles */
 
 .leaflet-pane,
@@ -2156,8 +2156,10 @@ $('dock').addEventListener('click', e => {
 refreshStatus(); refreshAges(); apply(); sortRows();
 setInterval(() => { if(!when){ refreshStatus(); if(F.has.has('open')) apply(); } refreshAges(); }, 60000);
 
-/* Щоб гід відкривався й без інтернету: sw.js тримає копію останньої побаченої версії. */
-if('serviceWorker' in navigator && window.isSecureContext) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+/* Щоб гід відкривався й без інтернету: sw.js тримає копію останньої побаченої версії. Кажемо йому, яку саме сторінку зберегти:
+   в адресному рядку завжди головна адреса, хоч мова може бути інша. */
+if('serviceWorker' in navigator && window.isSecureContext) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js')
+  .then(() => navigator.serviceWorker.ready).then(r => r.active.postMessage(LANG === 'uk' ? './' : LANG + '.html')).catch(() => {}));
 
 </script>
 </body>
