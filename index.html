@@ -21,7 +21,7 @@
 <title>Пиво Праги</title>
 <meta name="color-scheme" content="light dark">
 <meta name="darkreader-lock" content="">
-<script>document.documentElement.className='';document.querySelectorAll('.darkreader').forEach(function(s){s.remove()});try{var t=localStorage.getItem('pyvo-theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){};(function(){var L=['uk','cs','en','ru'],g=function(k){var m=location.search.match(new RegExp('[?&]'+k+'=(\\w\\w)'));return m&&L.indexOf(m[1])>=0?m[1]:''},q=g('lang'),s;try{if(q){localStorage.setItem('pyvo-lang',q);history.replaceState(null,'',location.pathname+location.hash)}s=localStorage.getItem('pyvo-lang')}catch(e){}var w=q||(L.indexOf(s)<0?'':s)||g('app'),n=navigator.languages||[navigator.language||''],i,c;for(i=0;!w&&i<n.length;i++){c=n[i].toLowerCase().split('-')[0];if(c==='sk')c='cs';if(L.indexOf(c)>=0)w=c}w=w||'en';if(w!=='uk'&&/\/(index\.html)?$/.test(location.pathname))location.replace(w+'.html'+location.hash)})()</script>
+<script>document.documentElement.className='';document.querySelectorAll('.darkreader').forEach(function(s){s.remove()});try{var t=localStorage.getItem('pyvo-theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){};(function(){var L=['uk','cs','en','ru'],P=location.search,h=location.hash,s='',a=/[?&]auto\b/.test(P),g=function(k){var m=P.match(new RegExp('[?&]'+k+'=(\\w\\w)'));return m&&L.indexOf(m[1])>=0?m[1]:''},q=g('lang'),c=a;try{if(q){localStorage.setItem('pyvo-lang',q);c=true}s=localStorage.getItem('pyvo-lang')}catch(e){}if(L.indexOf(s)<0)s='';var w=q||s||g('app'),b=function(x){x=String(x||'').toLowerCase().split('-')[0];return x==='sk'?'cs':x},n,u='';if(!w){n=[].map.call(navigator.languages||[navigator.language],b);try{u=b(Intl.DateTimeFormat().resolvedOptions().locale)}catch(e){}if(u!=='en'&&(n[0]==='en'||L.indexOf(n[0])<0))n.unshift(u);w=n.filter(function(x){return L.indexOf(x)>=0})[0]||'en'}if(w!=='uk'&&!a&&/\/(index\.html)?$/.test(location.pathname)){location.replace(w+'.html?auto'+h);return}if(c)try{history.replaceState(null,'','./'+h)}catch(e){}})()</script>
 <style>/* required styles */
 
 .leaflet-pane,
@@ -2156,8 +2156,10 @@ $('dock').addEventListener('click', e => {
 refreshStatus(); refreshAges(); apply(); sortRows();
 setInterval(() => { if(!when){ refreshStatus(); if(F.has.has('open')) apply(); } refreshAges(); }, 60000);
 
-/* Щоб гід відкривався й без інтернету: sw.js тримає копію останньої побаченої версії. */
-if('serviceWorker' in navigator && window.isSecureContext) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+/* Щоб гід відкривався й без інтернету: sw.js тримає копію останньої побаченої версії. Кажемо йому, яку саме сторінку зберегти:
+   в адресному рядку завжди головна адреса, хоч мова може бути інша. */
+if('serviceWorker' in navigator && window.isSecureContext) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js')
+  .then(() => navigator.serviceWorker.ready).then(r => r.active.postMessage(LANG === 'uk' ? './' : LANG + '.html')).catch(() => {}));
 
 </script>
 </body>

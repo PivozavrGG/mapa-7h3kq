@@ -3,11 +3,9 @@
    Кожна мова — окрема сторінка; зберігаються лише ті, які людина відкривала. */
 const CACHE = 'pyvo-2', FILES = ['icon.png'], PAGES = ['./', 'cs.html', 'en.html', 'ru.html'];
 const pageOf = u => { const f = new URL(u).pathname.split('/').pop(); return PAGES.includes(f) ? f : './'; };
-self.addEventListener('install', e => {
-  self.skipWaiting();
-  e.waitUntil(Promise.all([caches.open(CACHE), self.clients.matchAll({type:'window', includeUncontrolled:true})])
-    .then(([c, l]) => c.addAll([...new Set([...FILES, ...l.map(w => pageOf(w.url))])].map(f => new Request(f, {cache:'reload'})))));
-});
+const save = f => caches.open(CACHE).then(async c => { if(!await c.match(f)) await c.add(new Request(f, {cache:'reload'})); });
+self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(Promise.all(FILES.map(save))); });
+self.addEventListener('message', e => { if(PAGES.includes(e.data)) e.waitUntil(save(e.data).catch(() => {})); });   // перша поява: сторінка каже, яку мову показує
 self.addEventListener('activate', e => e.waitUntil(caches.keys()
   .then(ks => Promise.all(ks.filter(k => k.startsWith('pyvo-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
