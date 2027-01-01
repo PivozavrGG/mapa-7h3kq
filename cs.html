@@ -847,7 +847,7 @@ input:focus-visible,th:focus-visible,a:focus-visible,button.nb:focus-visible,.ne
 #map.slim .pp .act{padding:6px;font-size:12px} #map.slim .pp .act .ic{display:none} #map.slim .pp .act[data-share]{font-size:14px}
 
 /* ── список ── */
-.tscroll{overflow:auto;-webkit-overflow-scrolling:touch;max-height:85vh;max-height:85dvh;
+.tscroll{overflow:auto;-webkit-overflow-scrolling:touch;max-height:85vh;max-height:85dvh;scroll-padding-top:42px;
   border:1px solid var(--line);border-radius:12px;background:var(--card)}
 table{border-collapse:collapse;width:100%;min-width:700px;font-size:14px}
 th,td{padding:9px 9px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
@@ -1015,7 +1015,7 @@ html.nojs .mkbox{display:none}
   </div>
   <div class="fbar">
     <span id="count" role="status"></span>
-    <button type="button" class="pill lite" id="resetBtn" hidden>✕ Zrušit</button>
+    <button type="button" class="pill lite" id="resetBtn" hidden>✕ Zrušit vše</button>
     <button type="button" class="pill lite" id="dice" title="Náhodný podnik ze zobrazených" aria-label="Náhodně: jeden ze zobrazených podniků">🎲<span class="lg"> Náhodně</span></button>
   </div>
   <p class="geomsg" id="geomsg" role="status" hidden></p>
