@@ -21,7 +21,7 @@
 <title>Пиво Праги</title>
 <meta name="color-scheme" content="light dark">
 <meta name="darkreader-lock" content="">
-<script>document.documentElement.className='';try{var t=localStorage.getItem('pyvo-theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){};(function(){var L=['uk','cs','en','ru'],g=function(k){var m=location.search.match(new RegExp('[?&]'+k+'=(\\w\\w)'));return m&&L.indexOf(m[1])>=0?m[1]:''},q=g('lang'),s;try{if(q){localStorage.setItem('pyvo-lang',q);history.replaceState(null,'',location.pathname+location.hash)}s=localStorage.getItem('pyvo-lang')}catch(e){}var w=q||(L.indexOf(s)<0?'':s)||g('app'),n=navigator.languages||[navigator.language||''],i,c;for(i=0;!w&&i<n.length;i++){c=n[i].toLowerCase().split('-')[0];if(c==='sk')c='cs';if(L.indexOf(c)>=0)w=c}w=w||'en';if(w!=='uk'&&/\/(index\.html)?$/.test(location.pathname))location.replace(w+'.html'+location.hash)})()</script>
+<script>document.documentElement.className='';document.querySelectorAll('.darkreader').forEach(function(s){s.remove()});try{var t=localStorage.getItem('pyvo-theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){};(function(){var L=['uk','cs','en','ru'],g=function(k){var m=location.search.match(new RegExp('[?&]'+k+'=(\\w\\w)'));return m&&L.indexOf(m[1])>=0?m[1]:''},q=g('lang'),s;try{if(q){localStorage.setItem('pyvo-lang',q);history.replaceState(null,'',location.pathname+location.hash)}s=localStorage.getItem('pyvo-lang')}catch(e){}var w=q||(L.indexOf(s)<0?'':s)||g('app'),n=navigator.languages||[navigator.language||''],i,c;for(i=0;!w&&i<n.length;i++){c=n[i].toLowerCase().split('-')[0];if(c==='sk')c='cs';if(L.indexOf(c)>=0)w=c}w=w||'en';if(w!=='uk'&&/\/(index\.html)?$/.test(location.pathname))location.replace(w+'.html'+location.hash)})()</script>
 <style>/* required styles */
 
 .leaflet-pane,
@@ -1389,6 +1389,9 @@ const OffMap = (() => {
     }
   });
 })();
+/* Сторінка має власну темну тему й мітку darkreader-lock, але розширення Dark Reader інколи лишає свій тимчасовий темний фон,
+   під яким зникають кольори й мапа. Прибираємо його: спершу в <head>, ще раз тут. */
+document.querySelectorAll('.darkreader').forEach(s => s.remove());
 const VAL = {green:['Вигідно','#2f7d4f'], orange:['Норм','#9c6218'], red:['Дорого','#a83232']};
 const OFF = '#7a756f';
 const CHCOL = {'Lokál':'#5b6abf','Popocafepetl':'#9655ab','Bad Flash':'#1b7d78'};
