@@ -1,7 +1,7 @@
 /* Щоб гід відкривався й без інтернету. Завжди беремо свіжу сторінку з мережі; збережену копію показуємо лише тоді,
    коли мережі немає або вона мовчить понад 4 с (свіжа тим часом довантажиться й збережеться на наступний раз).
    Кожна мова — окрема сторінка; зберігаються лише ті, які людина відкривала. */
-const CACHE = 'pyvo-2', FILES = ['icon.png'], PAGES = ['./', 'cs.html', 'en.html', 'ru.html'];
+const CACHE = 'pyvo-2', FILES = ['icon.png'], PAGES = ['./', 'uk.html', 'cs.html', 'en.html', 'ru.html'];
 const pageOf = u => { const f = new URL(u).pathname.split('/').pop(); return PAGES.includes(f) ? f : './'; };
 const save = f => caches.open(CACHE).then(async c => { if(!await c.match(f)) await c.add(new Request(f, {cache:'reload'})); });
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(Promise.all(FILES.map(save))); });
