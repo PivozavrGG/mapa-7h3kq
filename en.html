@@ -21,7 +21,7 @@
 <title>Prague Beer</title>
 <meta name="color-scheme" content="light dark">
 <meta name="darkreader-lock" content="">
-<script>document.documentElement.className='';try{var t=localStorage.getItem('pyvo-theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){};(function(){var L=['uk','cs','en','ru'],g=function(k){var m=location.search.match(new RegExp('[?&]'+k+'=(\\w\\w)'));return m&&L.indexOf(m[1])>=0?m[1]:''},q=g('lang'),s;try{if(q){localStorage.setItem('pyvo-lang',q);history.replaceState(null,'',location.pathname+location.hash)}s=localStorage.getItem('pyvo-lang')}catch(e){}if(g('app')&&L.indexOf(s)>=0&&s!=='en')location.replace((s==='uk'?'./':s+'.html')+location.hash)})()</script>
+<script>document.documentElement.className='';document.querySelectorAll('.darkreader').forEach(function(s){s.remove()});try{var t=localStorage.getItem('pyvo-theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){};(function(){var L=['uk','cs','en','ru'],g=function(k){var m=location.search.match(new RegExp('[?&]'+k+'=(\\w\\w)'));return m&&L.indexOf(m[1])>=0?m[1]:''},q=g('lang'),s;try{if(q){localStorage.setItem('pyvo-lang',q);history.replaceState(null,'',location.pathname+location.hash)}s=localStorage.getItem('pyvo-lang')}catch(e){}if(g('app')&&L.indexOf(s)>=0&&s!=='en')location.replace((s==='uk'?'./':s+'.html')+location.hash)})()</script>
 <style>/* required styles */
 
 .leaflet-pane,
@@ -1389,6 +1389,9 @@ const OffMap = (() => {
     }
   });
 })();
+/* Сторінка має власну темну тему й мітку darkreader-lock, але розширення Dark Reader інколи лишає свій тимчасовий темний фон,
+   під яким зникають кольори й мапа. Прибираємо його: спершу в <head>, ще раз тут. */
+document.querySelectorAll('.darkreader').forEach(s => s.remove());
 const VAL = {green:['Good value','#2f7d4f'], orange:['Average','#9c6218'], red:['Pricey','#a83232']};
 const OFF = '#7a756f';
 const CHCOL = {'Lokál':'#5b6abf','Popocafepetl':'#9655ab','Bad Flash':'#1b7d78'};
